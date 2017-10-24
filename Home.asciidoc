@@ -1,1 +1,159 @@
-sdkljfa
+[BEGIN] 02/10/2017 3:31:21 PM
+
+: Saved
+: 
+: Serial Number: JMX1451L1L5
+: Hardware:   ASA5510, 1024 MB RAM, CPU Pentium 4 Celeron 1600 MHz
+:
+ASA Version 9.1(7)16 
+!
+hostname SWIFT-OUTSIDE-ASA5510
+enable password P8FFroiR7TpiBrRE encrypted
+xlate per-session deny tcp any4 any4
+xlate per-session deny tcp any4 any6
+xlate per-session deny tcp any6 any4
+xlate per-session deny tcp any6 any6
+xlate per-session deny udp any4 any4 eq domain
+xlate per-session deny udp any4 any6 eq domain
+xlate per-session deny udp any6 any4 eq domain
+xlate per-session deny udp any6 any6 eq domain
+passwd 2KFQnbNIdI.2KYOU encrypted
+names
+name 172.16.0.0 CBD-HO-Network
+!
+interface Ethernet0/0
+ nameif outside
+ security-level 0
+ ip address 192.168.1.1 255.255.255.0 standby 192.168.1.2 
+!
+interface Ethernet0/1
+ nameif inside
+ security-level 100
+ ip address 192.168.10.1 255.255.255.0 standby 192.168.10.2 
+!
+interface Ethernet0/2
+ shutdown
+ no nameif
+ no security-level
+ no ip address
+!
+interface Ethernet0/3
+ nameif Management
+ security-level 100
+ ip address 172.16.22.140 255.255.255.0 standby 172.16.22.139 
+!
+interface Management0/0
+ description LAN/STATE Failover Interface
+!
+boot system disk0:/asa917-16-k8.bin
+boot system disk0:/asa917-9-k8.bin
+ftp mode passive
+access-list outside-acl extended permit udp any4 any4 eq domain 
+access-list outside-acl extended permit tcp any4 any4 eq domain 
+access-list outside-acl extended permit tcp any4 any4 eq www 
+access-list outside-acl extended permit tcp any4 any4 eq ldap 
+access-list outside-acl extended permit tcp any4 any4 eq 709 
+access-list outside-acl extended permit tcp any4 any4 eq 1100 
+access-list outside-acl extended permit tcp any4 any4 eq 1101 
+access-list outside-acl extended permit tcp any4 any4 eq 49170 
+access-list outside-acl extended permit tcp any4 any4 eq 49171 
+access-list outside-acl extended permit tcp any4 any4 eq 49172 
+access-list outside-acl extended permit tcp any4 any4 eq 50181 
+access-list outside-acl extended permit tcp any4 any4 eq 50182 
+access-list outside-acl extended permit tcp any4 any4 eq 49500 
+access-list outside-acl extended permit tcp any4 any4 eq 49501 
+pager lines 20
+logging asdm informational
+mtu outside 1500
+mtu inside 1500
+mtu Management 1500
+failover
+failover lan unit primary
+failover lan interface FO-INT Management0/0
+failover key *****
+failover link FO-INT Management0/0
+failover interface ip FO-INT 10.10.10.1 255.255.255.252 standby 10.10.10.2
+no monitor-interface outside
+icmp unreachable rate-limit 1 burst-size 1
+no asdm history enable
+arp timeout 14400
+no arp permit-nonconnected
+route outside 0.0.0.0 0.0.0.0 192.168.1.10 1 
+route inside CBD-HO-Network 255.255.0.0 192.168.10.5 1 
+route Management 172.16.22.130 255.255.255.255 172.16.22.1 1 
+route Management 172.16.22.131 255.255.255.255 172.16.22.1 1 
+route Management 172.16.55.43 255.255.255.255 172.16.22.1 1 
+route Management 172.16.55.249 255.255.255.255 172.16.22.1 1 
+route Management 172.16.55.254 255.255.255.255 172.16.22.1 1 
+timeout xlate 3:00:00
+timeout pat-xlate 0:00:30
+timeout conn 1:00:00 half-closed 0:10:00 udp 0:02:00 icmp 0:00:02
+timeout sunrpc 0:10:00 h323 0:05:00 h225 1:00:00 mgcp 0:05:00 mgcp-pat 0:05:00
+timeout sip 0:30:00 sip_media 0:02:00 sip-invite 0:03:00 sip-disconnect 0:02:00
+timeout sip-provisional-media 0:02:00 uauth 0:05:00 absolute
+timeout tcp-proxy-reassembly 0:01:00
+timeout floating-conn 0:00:00
+dynamic-access-policy-record DfltAccessPolicy
+aaa-server TACACS protocol tacacs+
+aaa-server TACACS (Management) host 172.16.22.130
+ key *****
+aaa-server TACACS (Management) host 172.16.22.131
+ key *****
+user-identity default-domain LOCAL
+aaa authentication serial console LOCAL 
+aaa authentication ssh console TACACS LOCAL
+aaa authentication telnet console TACACS LOCAL
+http server enable
+http 172.16.55.0 255.255.255.0 inside
+no snmp-server location
+no snmp-server contact
+service resetoutside
+crypto ipsec security-association pmtu-aging infinite
+crypto ca trustpool policy
+telnet timeout 5
+ssh stricthostkeycheck
+ssh 192.168.1.0 255.255.255.0 outside
+ssh 172.16.55.0 255.255.255.0 inside
+ssh 172.16.55.43 255.255.255.255 Management
+ssh 172.16.55.254 255.255.255.255 Management
+ssh 172.16.55.249 255.255.255.255 Management
+ssh timeout 5
+ssh key-exchange group dh-group1-sha1
+console timeout 0
+threat-detection basic-threat
+threat-detection statistics access-list
+no threat-detection statistics tcp-intercept
+!
+class-map inspection_default
+ match default-inspection-traffic
+!
+!
+policy-map type inspect dns preset_dns_map
+ parameters
+  message-length maximum 512
+policy-map global_policy
+ class inspection_default
+  inspect dns preset_dns_map 
+  inspect ftp 
+  inspect h323 h225 
+  inspect h323 ras 
+  inspect rsh 
+  inspect rtsp 
+  inspect esmtp 
+  inspect sqlnet 
+  inspect skinny  
+  inspect sunrpc 
+  inspect xdmcp 
+  inspect sip  
+  inspect netbios 
+  inspect tftp 
+  inspect icmp 
+!
+service-policy global_policy global
+prompt hostname context 
+no call-home reporting anonymous
+Cryptochecksum:d41d8cd98f00b204e9800998ecf8427e
+: end
+
+SWIFT-OUTSIDE-ASA5510#                 
+[END] 02/10/2017 3:31:29 PM
